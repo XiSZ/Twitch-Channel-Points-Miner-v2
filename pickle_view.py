@@ -5,8 +5,8 @@ Pickle File Viewer
 A utility script to safely view and inspect the contents of pickle files,
 particularly useful for examining cookie files and other serialized data.
 
-Security Warning: Only load pickle files from trusted sources as they can
-execute arbitrary code during deserialization.
+Only plain data (lists, dicts, strings, numbers) is loaded, so a file cannot
+run code while being read.
 """
 
 import argparse
@@ -15,6 +15,8 @@ import pickle
 import sys
 from pathlib import Path
 from typing import Any
+
+from TwitchChannelPointsMiner.utils import load_cookie_pickle
 
 
 def load_pickle_file(file_path: Path) -> Any:
@@ -33,8 +35,7 @@ def load_pickle_file(file_path: Path) -> Any:
         PermissionError: If there are insufficient permissions to read the file
     """
     try:
-        with open(file_path, 'rb') as file:
-            return pickle.load(file)
+        return load_cookie_pickle(file_path)
     except FileNotFoundError as exc:
         raise FileNotFoundError(f"File not found: {file_path}") from exc
     except pickle.UnpicklingError as exc:
@@ -105,19 +106,8 @@ def main() -> None:
         action="store_true",
         help="Show file information before content"
     )
-    parser.add_argument(
-        "--no-warning",
-        action="store_true",
-        help="Suppress security warning about pickle files"
-    )
 
     args = parser.parse_args()
-
-    # Security warning
-    if not args.no_warning:
-        print("⚠️  Security Warning: Only load pickle files from trusted "
-              "sources!")
-        print("   Pickle files can execute arbitrary code during loading.\n")
 
     try:
         # Show command-line arguments used
@@ -125,7 +115,6 @@ def main() -> None:
         print(f"  File: {args.file}")
         print(f"  Format: {args.format}")
         print(f"  Show info: {args.info}")
-        print(f"  No warning: {args.no_warning}")
         print("-" * 50)
 
         # Show file info if requested

@@ -1,9 +1,12 @@
 import logging
+import ssl
 import time
 from enum import Enum, auto
+from functools import partial
 from threading import Thread
 
 from irc.bot import SingleServerIRCBot
+from irc.connection import Factory
 
 from TwitchChannelPointsMiner.constants import IRC, IRC_PORT
 from TwitchChannelPointsMiner.classes.Settings import Events, Settings
@@ -28,7 +31,14 @@ class ClientIRC(SingleServerIRCBot):
         self.__active = False
 
         super(ClientIRC, self).__init__(
-            [(IRC, IRC_PORT, f"oauth:{token}")], username, username
+            [(IRC, IRC_PORT, f"oauth:{token}")],
+            username,
+            username,
+            connect_factory=Factory(
+                wrapper=partial(
+                    ssl.create_default_context().wrap_socket, server_hostname=IRC
+                )
+            ),
         )
 
     def on_welcome(self, client, event):
@@ -67,7 +77,7 @@ class ClientIRC(SingleServerIRCBot):
 
         # also self._realname
         # if msg.startswith(f"@{self._nickname}"):
-        if mention != None and mention in msg.lower():
+        if mention is not None and mention in msg.lower():
             # nickname!username@nickname.tmi.twitch.tv
             nick = event.source.split("!", 1)[0]
             # chan = event.target

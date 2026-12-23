@@ -1,8 +1,8 @@
 from textwrap import dedent
 
-import requests
-
 from TwitchChannelPointsMiner.classes.Settings import Events
+from TwitchChannelPointsMiner.utils import send_notification
+
 
 class Gotify(object):
     __slots__ = ["endpoint", "priority", "events"]
@@ -14,10 +14,11 @@ class Gotify(object):
 
     def send(self, message: str, event: Events) -> None:
         if str(event) in self.events:
-            requests.post(
-                url=self.endpoint,
+            send_notification(
+                "post",
+                self.endpoint,
                 data={
                     "message": dedent(message),
-                    "priority": self.priority
+                    "priority": self.priority,
                 },
-            timeout=60)
+            )

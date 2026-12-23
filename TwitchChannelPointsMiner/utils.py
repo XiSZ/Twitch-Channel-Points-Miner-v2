@@ -1,4 +1,6 @@
-import platform
+import logging
+import os
+import pickle
 import re
 import socket
 import time
@@ -9,8 +11,51 @@ from os import path
 import requests
 from millify import millify
 
-from TwitchChannelPointsMiner.constants import USER_AGENTS, GITHUB_url
+from urllib3.util import parse_url
+
+from TwitchChannelPointsMiner.constants import ASSETS_url, USER_AGENTS, GITHUB_url
 import secrets
+
+logger = logging.getLogger(__name__)
+
+
+def send_notification(method: str, url: str, timeout: int = 60, **kwargs):
+    """Send a notification. A failure is logged by type only: its text holds the
+    secret URL."""
+    try:
+        return requests.request(method, url, timeout=timeout, **kwargs)
+    except requests.exceptions.RequestException as e:
+        logger.error(f"Notification could not be sent: {type(e).__name__}")
+        return None
+
+
+class _DataOnlyUnpickler(pickle.Unpickler):
+    def find_class(self, module, name):
+        raise pickle.UnpicklingError(
+            f"Cookie file may only hold plain data, found {module}.{name}"
+        )
+
+
+def is_twitch_url(url: str) -> bool:
+    # parse_url is what requests itself uses to pick the host
+    parts = parse_url(url)
+    return parts.scheme == "https" and (parts.host or "").endswith(
+        (".twitch.tv", ".ttvnw.net")
+    )
+
+
+def load_cookie_pickle(file_path):
+    """Read a cookie file without letting it run code."""
+    with open(file_path, "rb") as f:
+        return _DataOnlyUnpickler(f).load()
+
+
+def write_private_file(file_path, content: bytes):
+    """Write a file only its owner can read (no effect on Windows)."""
+    fd = os.open(file_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(content)
+    os.chmod(file_path, 0o600)
 
 
 def _millify(input, precision=2):
@@ -68,44 +113,13 @@ def get_user_agent(browser: str) -> str:
 
 
 def remove_emoji(string: str) -> str:
+    # Emoji, symbols and everything from U+2589 up (includes CJK). U+2588 "█" is kept.
     emoji_pattern = re.compile(
         "["
-        "\U0001F600-\U0001F64F"  # emoticons
-        "\U0001F300-\U0001F5FF"  # symbols & pictographs
-        "\U0001F680-\U0001F6FF"  # transport & map symbols
-        "\U0001F1E0-\U0001F1FF"  # flags (iOS)
-        "\U00002500-\U00002587"  # chinese char
-        "\U00002589-\U00002BEF"  # I need Unicode Character “█” (U+2588)
-        "\U00002702-\U000027B0"
-        "\U00002702-\U000027B0"
-        "\U000024C2-\U00002587"
-        "\U00002589-\U0001F251"
-        "\U0001f926-\U0001f937"
-        "\U00010000-\U0010ffff"
-        "\u2640-\u2642"
-        "\u2600-\u2B55"
-        "\u200d"
-        "\u23cf"
-        "\u23e9"
-        "\u231a"
-        "\ufe0f"  # dingbats
-        "\u3030"
-        "\u231b"
-        "\u2328"
-        "\u23cf"
-        "\u23e9"
-        "\u23ea"
-        "\u23eb"
-        "\u23ec"
-        "\u23ed"
-        "\u23ee"
-        "\u23ef"
-        "\u23f0"
-        "\u23f1"
-        "\u23f2"
-        "\u23f3"
-        "]+",
-        flags=re.UNICODE,
+        "\u200d\u231a\u231b\u2328\u23cf\u23e9-\u23f3"
+        "\u24c2-\u2587"
+        "\u2589-\U0010ffff"
+        "]+"
     )
     return emoji_pattern.sub(r"", string)
 
@@ -166,7 +180,7 @@ def create_chunks(lst, n):
 
 def download_file(name, fpath):
     r = requests.get(
-        path.join(GITHUB_url, name),
+        ASSETS_url + name,
         headers={"User-Agent": get_user_agent("FIREFOX")},
         stream=True,
         timeout=60)
@@ -175,7 +189,8 @@ def download_file(name, fpath):
             for chunk in r.iter_content(chunk_size=1024):
                 if chunk:
                     f.write(chunk)
-    return True
+        return True
+    return False
 
 
 def read(fname):

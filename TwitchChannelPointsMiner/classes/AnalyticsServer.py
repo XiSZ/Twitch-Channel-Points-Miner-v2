@@ -5,7 +5,6 @@ from datetime import datetime
 from pathlib import Path
 from threading import Thread
 
-import pandas as pd
 from flask import Flask, Response, cli, render_template, request
 
 from TwitchChannelPointsMiner.classes.Settings import Settings
@@ -24,22 +23,6 @@ def streamers_available():
     ]
 
 
-def aggregate(df, freq="30Min"):
-    df_base_events = df[(df.z == "Watch") | (df.z == "Claim")]
-    df_other_events = df[(df.z != "Watch") & (df.z != "Claim")]
-
-    be = df_base_events.groupby(
-        [pd.Grouper(freq=freq, key="datetime"), "z"]).max()
-    be = be.reset_index()
-
-    oe = df_other_events.groupby(
-        [pd.Grouper(freq=freq, key="datetime"), "z"]).max()
-    oe = oe.reset_index()
-
-    result = pd.concat([be, oe])
-    return result
-
-
 def filter_datas(start_date, end_date, datas):
     # Note: https://stackoverflow.com/questions/4676195/why-do-i-need-to-multiply-unix-timestamps-by-1000-in-javascript
     start_date = (
@@ -53,52 +36,27 @@ def filter_datas(start_date, end_date, datas):
         else datetime.now()
     ).replace(hour=23, minute=59, second=59).timestamp() * 1000
 
-    original_series = datas["series"]
+    def between(points, start, end, key=lambda p: (p["x"], p["y"])):
+        return sorted((p for p in points if start <= p["x"] <= end), key=key)
 
-    if "series" in datas:
-        df = pd.DataFrame(datas["series"])
-        df["datetime"] = pd.to_datetime(df.x // 1000, unit="s")
-
-        df = df[(df.x >= start_date) & (df.x <= end_date)]
-
-        datas["series"] = (
-            df.drop(columns="datetime")
-            .sort_values(by=["x", "y"], ascending=True)
-            .to_dict("records")
-        )
-    else:
-        datas["series"] = []
+    original_series = datas.get("series", [])
+    datas["series"] = between(original_series, start_date, end_date)
 
     # If no data is found within the timeframe, that usually means the streamer hasn't streamed within that timeframe
     # We create a series that shows up as a straight line on the dashboard, with 'No Stream' as labels
-    if len(datas["series"]) == 0:
-        new_end_date = start_date
-        new_start_date = 0
-        df = pd.DataFrame(original_series)
-        df["datetime"] = pd.to_datetime(df.x // 1000, unit="s")
-
+    if not datas["series"]:
         # Attempt to get the last known balance from before the provided timeframe
-        df = df[(df.x >= new_start_date) & (df.x <= new_end_date)]
-        last_balance = df.drop(columns="datetime").sort_values(
-            by=["x", "y"], ascending=True).to_dict("records")[-1]['y']
+        earlier = between(original_series, 0, start_date)
+        if earlier:
+            last_balance = earlier[-1]["y"]
+            datas["series"] = [
+                {"x": start_date, "y": last_balance, "z": "No Stream"},
+                {"x": end_date, "y": last_balance, "z": "No Stream"},
+            ]
 
-        datas["series"] = [{'x': start_date, 'y': last_balance, 'z': 'No Stream'}, {
-            'x': end_date, 'y': last_balance, 'z': 'No Stream'}]
-
-    if "annotations" in datas:
-        df = pd.DataFrame(datas["annotations"])
-        df["datetime"] = pd.to_datetime(df.x // 1000, unit="s")
-
-        df = df[(df.x >= start_date) & (df.x <= end_date)]
-
-        datas["annotations"] = (
-            df.drop(columns="datetime")
-            .sort_values(by="x", ascending=True)
-            .to_dict("records")
-        )
-    else:
-        datas["annotations"] = []
-
+    datas["annotations"] = between(
+        datas.get("annotations", []), start_date, end_date, key=lambda a: a["x"]
+    )
     return datas
 
 
@@ -109,9 +67,9 @@ def read_json(streamer, return_response=True):
     path = Settings.analytics_path
     streamer = streamer if streamer.endswith(".json") else f"{streamer}.json"
 
-    # Check if the file exists before attempting to read it
-    if not os.path.exists(os.path.join(path, streamer)):
-        error_message = f"File '{streamer}' not found."
+    # Only names that are really in the folder: the name comes from the request URL
+    if streamer not in streamers_available():
+        error_message = "File not found."
         logger.error(error_message)
         if return_response:
             return Response(json.dumps({"error": error_message}), status=404, mimetype="application/json")
@@ -122,8 +80,8 @@ def read_json(streamer, return_response=True):
         with open(os.path.join(path, streamer), 'r') as file:
             data = json.load(file)
     except json.JSONDecodeError as e:
-        error_message = f"Error decoding JSON in file '{streamer}': {str(e)}"
-        logger.error(error_message)
+        logger.error(f"Error decoding JSON in an analytics file: {e}")
+        error_message = "Invalid analytics data."
         if return_response:
             return Response(json.dumps({"error": error_message}), status=500, mimetype="application/json")
         else:
@@ -222,7 +180,9 @@ def check_assets():
                 download_assets(assets_folder, required_files)
                 break
 
+
 last_sent_log_index = 0
+
 
 class AnalyticsServer(Thread):
     def __init__(

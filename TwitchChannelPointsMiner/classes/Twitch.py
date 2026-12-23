@@ -45,6 +45,7 @@ from TwitchChannelPointsMiner.utils import (
     _millify,
     create_chunks,
     internet_connection_available,
+    is_twitch_url,
 )
 import secrets
 
@@ -144,17 +145,27 @@ class Twitch(object):
                 streamer.streamer_url, headers=headers, timeout=60)
             response = main_page_request.text
             # logger.info(response)
-            regex_settings = "(https://static.twitchcdn.net/config/settings.*?js|https://assets.twitch.tv/config/settings.*?.js)"
-            settings_url = re.search(regex_settings, response).group(1)
+            regex_settings = (
+                r'src="(https://(?:static\.twitchcdn\.net|assets\.twitch\.tv)'
+                r'/config/settings[^"]*\.js)"'
+            )
+            settings_url = re.search(regex_settings, response)
+            if settings_url is None:
+                logger.error("Could not find Twitch's settings file on the page")
+                raise StreamerIsOfflineException
 
-            settings_request = requests.get(settings_url, headers=headers, timeout=60)
-            response = settings_request.text
-            regex_spade = '"spade_url":"(.*?)"'
-            streamer.stream.spade_url = re.search(
-                regex_spade, response).group(1)
+            settings_request = requests.get(
+                settings_url.group(1), headers=headers, timeout=60
+            )
+            spade_url = re.search('"spade_url":"(.*?)"', settings_request.text)
+            if spade_url is None or not is_twitch_url(spade_url.group(1)):
+                logger.error("Twitch's settings file holds no usable 'spade_url'")
+                raise StreamerIsOfflineException
+            streamer.stream.spade_url = spade_url.group(1)
         except requests.exceptions.RequestException as e:
-            logger.error(
-                f"Something went wrong during extraction of 'spade_url': {e}")
+            logger.error(f"Something went wrong during extraction of 'spade_url': {e}")
+            if streamer.stream.spade_url is None:
+                raise StreamerIsOfflineException
 
     def get_broadcast_id(self, streamer):
         json_data = copy.deepcopy(GQLOperations.WithIsStreamLiveQuery)
@@ -287,7 +298,7 @@ class Twitch(object):
                     "User-Agent": self.user_agent,
                     "X-Device-Id": self.device_id,
                 },
-            timeout=60)
+                timeout=60)
             logger.debug(
                 f"Data: {json_data}, Status code: {response.status_code}, Content: {response.text}"
             )
