@@ -27,6 +27,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -r requirements.txt flake8==7.3.0
       - run: flake8 --max-line-length=88 --extend-ignore=E501 TwitchChannelPointsMiner tests
+      # the scripts at the top level: catch undefined names and syntax errors
+      - run: flake8 --select=F,E9 .
       - run: python -m compileall -q TwitchChannelPointsMiner
       - run: python -m unittest discover -s tests -v
 

@@ -38,7 +38,10 @@ class _DataOnlyUnpickler(pickle.Unpickler):
 
 def is_twitch_url(url: str) -> bool:
     # parse_url is what requests itself uses to pick the host
-    parts = parse_url(url)
+    try:
+        parts = parse_url(url)
+    except ValueError:
+        return False
     return parts.scheme == "https" and (parts.host or "").endswith(
         (".twitch.tv", ".ttvnw.net")
     )

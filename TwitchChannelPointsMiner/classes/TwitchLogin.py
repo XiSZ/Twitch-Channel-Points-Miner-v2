@@ -204,7 +204,7 @@ class TwitchLogin(object):
             "Referer": "https://android.tv.twitch.tv/",
             "User-Agent": USER_AGENTS["Android"]["TV"],
             "X-Device-Id": self.device_id
-        },)
+        }, timeout=60)
         return response
 
     def login_flow_backup(self, password=None):

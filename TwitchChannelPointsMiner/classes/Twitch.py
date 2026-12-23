@@ -134,6 +134,7 @@ class Twitch(object):
                 ]
 
     def get_spade_url(self, streamer):
+        """True when the streamer has a usable spade_url, new or already known."""
         try:
             # fixes AttributeError: 'NoneType' object has no attribute 'group'
             # headers = {"User-Agent": self.user_agent}
@@ -152,7 +153,7 @@ class Twitch(object):
             settings_url = re.search(regex_settings, response)
             if settings_url is None:
                 logger.error("Could not find Twitch's settings file on the page")
-                raise StreamerIsOfflineException
+                return streamer.stream.spade_url is not None
 
             settings_request = requests.get(
                 settings_url.group(1), headers=headers, timeout=60
@@ -160,12 +161,11 @@ class Twitch(object):
             spade_url = re.search('"spade_url":"(.*?)"', settings_request.text)
             if spade_url is None or not is_twitch_url(spade_url.group(1)):
                 logger.error("Twitch's settings file holds no usable 'spade_url'")
-                raise StreamerIsOfflineException
+                return streamer.stream.spade_url is not None
             streamer.stream.spade_url = spade_url.group(1)
         except requests.exceptions.RequestException as e:
             logger.error(f"Something went wrong during extraction of 'spade_url': {e}")
-            if streamer.stream.spade_url is None:
-                raise StreamerIsOfflineException
+        return streamer.stream.spade_url is not None
 
     def get_broadcast_id(self, streamer):
         json_data = copy.deepcopy(GQLOperations.WithIsStreamLiveQuery)
@@ -194,8 +194,11 @@ class Twitch(object):
             return
 
         if streamer.is_online is False:
+            # A failed lookup says nothing about the stream: try again later, and
+            # do not announce the streamer as offline.
+            if not self.get_spade_url(streamer):
+                return
             try:
-                self.get_spade_url(streamer)
                 self.update_stream(streamer)
             except StreamerIsOfflineException:
                 streamer.set_offline()

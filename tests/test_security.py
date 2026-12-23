@@ -19,7 +19,6 @@ from TwitchChannelPointsMiner import constants, utils
 from TwitchChannelPointsMiner.classes import AnalyticsServer
 from TwitchChannelPointsMiner.classes.Chat import ClientIRC
 from TwitchChannelPointsMiner.classes.Discord import Discord
-from TwitchChannelPointsMiner.classes.Exceptions import StreamerIsOfflineException
 from TwitchChannelPointsMiner.classes.Matrix import Matrix
 from TwitchChannelPointsMiner.classes.Settings import Events, Settings
 from TwitchChannelPointsMiner.classes.Twitch import Twitch
@@ -147,14 +146,20 @@ class SpadeUrlTest(unittest.TestCase):
         '<script src="https://assets.twitch.tv/config/settings.abc.js"></script>'
     )
 
-    def run_with(self, page, settings):
-        streamer = SimpleNamespace(
+    def streamer(self, known=None):
+        return SimpleNamespace(
             streamer_url="https://www.twitch.tv/x",
-            stream=SimpleNamespace(spade_url=None),
+            offline_at=0,
+            is_online=False,
+            stream=SimpleNamespace(spade_url=known),
         )
+
+    def run_with(self, page, settings):
+        streamer = self.streamer()
         responses = [SimpleNamespace(text=page), SimpleNamespace(text=settings)]
         with mock.patch("requests.get", side_effect=responses) as get:
-            Twitch.get_spade_url(Twitch.__new__(Twitch), streamer)
+            found = Twitch.get_spade_url(Twitch.__new__(Twitch), streamer)
+        self.assertEqual(found, streamer.stream.spade_url is not None)
         return streamer.stream.spade_url, get
 
     def test_ignores_links_planted_in_a_channel_description(self):
@@ -173,13 +178,52 @@ class SpadeUrlTest(unittest.TestCase):
             "https://127.0.0.1/",
             "https://evil.test\\\\@spade.twitch.tv/",
             "https://twitch.tv.evil.test/",
+            "https://[::",
         ):
-            with self.assertRaises(StreamerIsOfflineException, msg=bad):
-                self.run_with(self.PAGE, f'"spade_url":"{bad}"')
+            url, _ = self.run_with(self.PAGE, f'"spade_url":"{bad}"')
+            self.assertIsNone(url, bad)
 
-    def test_missing_settings_link_means_offline_not_a_crash(self):
-        with self.assertRaises(StreamerIsOfflineException):
-            self.run_with("<html></html>", "")
+    def test_failed_lookup_does_not_announce_offline(self):
+        twitch = Twitch.__new__(Twitch)
+        streamer = self.streamer()
+        streamer.set_offline = mock.Mock()
+        with mock.patch("requests.get", return_value=SimpleNamespace(text="")):
+            twitch.check_streamer_online(streamer)
+        streamer.set_offline.assert_not_called()
+
+    def test_network_error_keeps_the_known_address(self):
+        streamer = self.streamer(known="https://spade.twitch.tv/track")
+        error = requests.exceptions.ConnectionError()
+        with mock.patch("requests.get", side_effect=error):
+            self.assertTrue(
+                Twitch.get_spade_url(Twitch.__new__(Twitch), streamer)
+            )
+
+
+class CookieDownloadTest(unittest.TestCase):
+    def download(self, status):
+        # keep a developer's real .env out of the tests
+        with mock.patch("dotenv.load_dotenv"):
+            import localRunner
+
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder, "cookies", "c.pkl")
+            info = mock.Mock(status_code=200)
+            info.json.return_value = {"name": "c.pkl", "download_url": "u"}
+            content = mock.Mock(status_code=status, content=b"new")
+            with mock.patch.object(localRunner.Path, "cwd", return_value=Path(folder)):
+                with mock.patch("requests.get", side_effect=[info, content]):
+                    try:
+                        localRunner.download_cookie_from_github("t", "o", "r", "c.pkl")
+                    except localRunner.WebRequestError:
+                        pass
+            return target.read_bytes() if target.exists() else None
+
+    def test_download_is_saved(self):
+        self.assertEqual(self.download(200), b"new")
+
+    def test_error_page_is_not_saved_as_cookie(self):
+        self.assertIsNone(self.download(500))
 
 
 class SupplyChainTest(unittest.TestCase):
