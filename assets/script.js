@@ -62,12 +62,12 @@ var options = {
             w
         }) => {
             return (`<div class="apexcharts-active">
-                <div class="apexcharts-tooltip-title">${w.globals.seriesNames[seriesIndex]}</div>
+                <div class="apexcharts-tooltip-title">${escapeHtml(w.globals.seriesNames[seriesIndex])}</div>
                 <div class="apexcharts-tooltip-series-group apexcharts-active" style="order: 1; display: flex; padding-bottom: 0px !important;">
                     <div class="apexcharts-tooltip-text">
                         <div class="apexcharts-tooltip-y-group">
                             <span class="apexcharts-tooltip-text-label"><b>Points</b>: ${series[seriesIndex][dataPointIndex]}</span><br>
-                            <span class="apexcharts-tooltip-text-label"><b>Reason</b>: ${w.globals.seriesZ[seriesIndex][dataPointIndex] ? w.globals.seriesZ[seriesIndex][dataPointIndex] : ''}</span>
+                            <span class="apexcharts-tooltip-text-label"><b>Reason</b>: ${escapeHtml(w.globals.seriesZ[seriesIndex][dataPointIndex] || '')}</span>
                         </div>
                     </div>
                 </div>
@@ -115,7 +115,7 @@ $(document).ready(function () {
         if (isLogCheckboxChecked) {
             $.get(`/log?lastIndex=${lastReceivedLogIndex}`, function (data) {
                 // Process and display the new log entries received
-                $("#log-content").append(data);
+                $("#log-content").append(document.createTextNode(data));
                 // Scroll to the bottom of the log content
                 $("#log-content").scrollTop($("#log-content")[0].scrollHeight);
 
@@ -300,11 +300,16 @@ function getStreamers() {
     });
 }
 
+function escapeHtml(value) {
+    return $("<div>").text(value).html().replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 function renderStreamers() {
     $("#streamers-list").empty();
     var promised = new Promise((resolve, reject) => {
         streamersList.forEach((streamer, index, array) => {
-            displayname = streamer.name.replace(".json", "");
+            const safeName = escapeHtml(streamer.name);
+            displayname = escapeHtml(streamer.name.replace(".json", ""));
             if (sortField == 'points') displayname = "<font size='-2'>" + streamer['points'] + "</font>&nbsp;" + displayname;
             else if (sortField == 'last_activity') displayname = "<font size='-2'>" + formatDate(streamer['last_activity']) + "</font>&nbsp;" + displayname;
             var isActive = currentStreamer === streamer.name;
@@ -313,7 +318,7 @@ function renderStreamers() {
                 currentStreamer = streamer.name;
             }
             var activeClass = isActive ? 'is-active' : '';
-            var listItem = `<li id="streamer-${streamer.name}" class="${activeClass}"><a onClick="changeStreamer('${streamer.name}', ${index + 1}); return false;">${displayname}</a></li>`;
+            var listItem = `<li id="streamer-${safeName}" class="${activeClass}" data-name="${safeName}"><a onClick="changeStreamer(this.parentElement.dataset.name, ${index + 1}); return false;">${displayname}</a></li>`;
             $("#streamers-list").append(listItem);
             if (isActive) {
                 // Scroll the selected streamer into view
