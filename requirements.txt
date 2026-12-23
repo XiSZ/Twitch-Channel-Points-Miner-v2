@@ -10,4 +10,4 @@ irc==20.5.0
 pytz==2026.6
 validators==0.35.0
 jaraco.stream==3.0.4
-watchdog==6.0.0
+watchdog==7.1.1
