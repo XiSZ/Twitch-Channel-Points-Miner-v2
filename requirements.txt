@@ -1,6 +1,6 @@
 requests==2.34.2
 websocket-client==1.9.2
-python-dateutil==3.0.0
+python-dateutil==4.0.0
 python-dotenv==1.2.4
 emoji==2.16.0
 millify==0.1.1
