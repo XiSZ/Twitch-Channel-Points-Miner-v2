@@ -171,8 +171,13 @@ def download_cookie_from_github(token: str, owner: str, repo: str, cookie_file: 
     file_path.parent.mkdir(parents=True, exist_ok=True)
 
     file_download = requests.get(download_url, timeout=60)
-    with open(file_path, "wb") as f:
-        f.write(file_download.content)
+    if file_download.status_code != 200:
+        logger.error(f"Request failed with status code: {file_download.status_code}")
+        raise WebRequestError(file_download.status_code)
+    # the cookie holds the login token: owner access only
+    file_path.touch(mode=0o600, exist_ok=True)
+    file_path.chmod(0o600)
+    file_path.write_bytes(file_download.content)
 
     logger.info(f"Cookie file saved to '{file_path}'")
 

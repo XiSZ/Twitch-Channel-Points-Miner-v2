@@ -429,7 +429,7 @@ class WebSocketsPool:
             # raise RuntimeError(f"Error while trying to listen for a topic: {response}")
             error_message = response.get("error", "")
             logger.error(f"Error while trying to listen for a topic: {error_message}")
-            
+
             # Check if the error message indicates an authentication issue (ERR_BADAUTH)
             if "ERR_BADAUTH" in error_message:
                 # Inform the user about the potential outdated cookie file

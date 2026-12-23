@@ -14,10 +14,10 @@ import pickle
 import requests
 
 from TwitchChannelPointsMiner.classes.Exceptions import (
-    BadCredentialsException,
     WrongCookiesException,
 )
 from TwitchChannelPointsMiner.constants import CLIENT_ID, GQLOperations, USER_AGENTS
+from TwitchChannelPointsMiner.utils import load_cookie_pickle, write_private_file
 
 from datetime import datetime, timedelta, timezone
 from time import sleep
@@ -204,7 +204,7 @@ class TwitchLogin(object):
             "Referer": "https://android.tv.twitch.tv/",
             "User-Agent": USER_AGENTS["Android"]["TV"],
             "X-Device-Id": self.device_id
-        },)
+        }, timeout=60)
         return response
 
     def login_flow_backup(self, password=None):
@@ -278,6 +278,8 @@ class TwitchLogin(object):
             "Please login inside your browser of choice (NOT incognito mode) and press Enter..."
         )
         logger.info("Loading cookies saved on your computer...")
+        import browser_cookie3  # optional, only for this fallback login
+
         twitch_domain = ".twitch.tv"
         if browser == "1":  # chrome
             cookie_jar = browser_cookie3.chrome(domain_name=twitch_domain)
@@ -314,7 +316,7 @@ class TwitchLogin(object):
         for cookie_name, value in cookies_dict.items():
             self.cookies.append({"name": cookie_name, "value": value})
         # print(f"cookies2pickle: {self.cookies}")
-        pickle.dump(self.cookies, open(cookies_file, "wb"))
+        write_private_file(cookies_file, pickle.dumps(self.cookies))
 
     def get_cookie_value(self, key):
         for cookie in self.cookies:
@@ -325,7 +327,7 @@ class TwitchLogin(object):
 
     def load_cookies(self, cookies_file):
         if os.path.isfile(cookies_file):
-            self.cookies = pickle.load(open(cookies_file, "rb"))
+            self.cookies = load_cookie_pickle(cookies_file)
         else:
             raise WrongCookiesException("There must be a cookies file!")
 
@@ -343,7 +345,7 @@ class TwitchLogin(object):
     def __set_user_id(self):
         json_data = copy.deepcopy(GQLOperations.GetIDFromLogin)
         json_data["variables"]["login"] = self.username
-        response = self.session.post(GQLOperations.url, json=json_data)
+        response = self.session.post(GQLOperations.url, json=json_data, timeout=60)
 
         if response.status_code == 200:
             json_response = response.json()

@@ -1,8 +1,7 @@
 from textwrap import dedent
 
-import requests
-
 from TwitchChannelPointsMiner.classes.Settings import Events
+from TwitchChannelPointsMiner.utils import send_notification
 
 
 class Telegram(object):
@@ -18,12 +17,13 @@ class Telegram(object):
 
     def send(self, message: str, event: Events) -> None:
         if str(event) in self.events:
-            requests.post(
-                url=self.telegram_api,
+            send_notification(
+                "post",
+                self.telegram_api,
                 data={
                     "chat_id": self.chat_id,
                     "text": dedent(message),
                     "disable_web_page_preview": True,  # include link to twitch streamer?
                     "disable_notification": self.disable_notification,  # no sound, notif just in tray
                 },
-            timeout=60)
+            )

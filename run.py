@@ -7,11 +7,7 @@ from TwitchChannelPointsMiner import TwitchChannelPointsMiner
 from TwitchChannelPointsMiner.logger import LoggerSettings, ColorPalette
 from TwitchChannelPointsMiner.classes.Chat import ChatPresence
 from TwitchChannelPointsMiner.classes.Discord import Discord
-from TwitchChannelPointsMiner.classes.Webhook import Webhook
 from TwitchChannelPointsMiner.classes.Telegram import Telegram
-from TwitchChannelPointsMiner.classes.Matrix import Matrix
-from TwitchChannelPointsMiner.classes.Pushover import Pushover
-from TwitchChannelPointsMiner.classes.Gotify import Gotify
 from TwitchChannelPointsMiner.classes.Settings import (
     Priority,
     Events,
@@ -82,7 +78,7 @@ twitch_miner = TwitchChannelPointsMiner(
             CHAT_MENTION="WHITE",
             # Only these events will be sent to the endpoint
         ),
-        telegram=Telegram(
+        telegram=TELEGRAMTOKEN and CHAT_ID and Telegram(
             chat_id=CHAT_ID,
             token=TELEGRAMTOKEN,
             events=[
@@ -100,8 +96,8 @@ twitch_miner = TwitchChannelPointsMiner(
                 # Only these events will be sent to the endpoint
             ],
             disable_notification=True,
-        ),
-        discord=Discord(
+        ) or None,
+        discord=WEBHOOK and Discord(
             webhook_api=WEBHOOK,
             events=[
                 Events.STREAMER_ONLINE,
@@ -117,95 +113,7 @@ twitch_miner = TwitchChannelPointsMiner(
                 Events.CHAT_MENTION,
             ],
             # Only these events will be sent to the endpoint
-        ),
-        webhook=Webhook(
-            # Webhook URL
-            endpoint="https://example.com/webhook",
-            # GET or POST
-            method="GET",
-            events=[
-                Events.STREAMER_ONLINE,
-                Events.STREAMER_OFFLINE,
-                Events.BONUS_CLAIM,
-                Events.MOMENT_CLAIM,
-                Events.DROP_CLAIM,
-                Events.DROP_STATUS,
-                Events.GAIN_FOR_RAID,
-                Events.GAIN_FOR_CLAIM,
-                Events.GAIN_FOR_WATCH,
-                Events.GAIN_FOR_WATCH_STREAK,
-                Events.CHAT_MENTION,
-                # Only these events will be sent to the endpoint
-            ],
-        ),
-        matrix=Matrix(
-            # Matrix username (without homeserver)
-            username="twitch_miner",
-            # Matrix password
-            password="...",
-            # Matrix homeserver
-            homeserver="matrix.org",
-            # Room ID
-            room_id="...",
-            events=[
-                Events.STREAMER_ONLINE,
-                Events.STREAMER_OFFLINE,
-                Events.BONUS_CLAIM,
-                Events.MOMENT_CLAIM,
-                Events.DROP_CLAIM,
-                Events.DROP_STATUS,
-                Events.GAIN_FOR_RAID,
-                Events.GAIN_FOR_CLAIM,
-                Events.GAIN_FOR_WATCH,
-                Events.GAIN_FOR_WATCH_STREAK,
-                Events.CHAT_MENTION,
-                # Only these events will be sent
-            ],
-        ),
-        pushover=Pushover(
-            # Login to https://pushover.net/,
-            # the user token is on the main page
-            userkey="YOUR-ACCOUNT-TOKEN",
-            # Create a application on the website,
-            # and use the token shown in your application
-            token="YOUR-APPLICATION-TOKEN",
-            # Read more about priority here: https://pushover.net/api#priority
-            priority=0,
-            # A list of sounds can be found here:
-            # https://pushover.net/api#sounds
-            sound="pushover",
-            events=[
-                Events.STREAMER_ONLINE,
-                Events.STREAMER_OFFLINE,
-                Events.BONUS_CLAIM,
-                Events.MOMENT_CLAIM,
-                Events.DROP_CLAIM,
-                Events.DROP_STATUS,
-                Events.GAIN_FOR_RAID,
-                Events.GAIN_FOR_CLAIM,
-                Events.GAIN_FOR_WATCH,
-                Events.GAIN_FOR_WATCH_STREAK,
-                Events.CHAT_MENTION,
-                # Only these events will be sent
-            ],
-        ),
-        gotify=Gotify(
-            endpoint="https://example.com/message?token=TOKEN",
-            priority=8,
-            events=[
-                Events.STREAMER_ONLINE,
-                Events.STREAMER_OFFLINE,
-                Events.BONUS_CLAIM,
-                Events.MOMENT_CLAIM,
-                Events.DROP_CLAIM,
-                Events.DROP_STATUS,
-                Events.GAIN_FOR_RAID,
-                Events.GAIN_FOR_CLAIM,
-                Events.GAIN_FOR_WATCH,
-                Events.GAIN_FOR_WATCH_STREAK,
-                Events.CHAT_MENTION,
-            ],
-        ),
+        ) or None,
     ),
     streamer_settings=StreamerSettings(
         make_predictions=False,

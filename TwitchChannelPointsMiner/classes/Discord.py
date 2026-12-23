@@ -1,8 +1,7 @@
 from textwrap import dedent
 
-import requests
-
 from TwitchChannelPointsMiner.classes.Settings import Events
+from TwitchChannelPointsMiner.utils import send_notification
 
 
 class Discord(object):
@@ -14,14 +13,17 @@ class Discord(object):
 
     def send(self, message: str, event: Events) -> None:
         if str(event) in self.events:
-            requests.post(
-                url=self.webhook_api,
-                data={
+            send_notification(
+                "post",
+                self.webhook_api,
+                json={
                     "content": dedent(message),
                     "username": "XiSZ TTV Bot",
                     "avatar_url": (
                         "https://avatars.githubusercontent.com/u/40718990"
                     ),
+                    # Chat text ends up here: never let it ping anyone.
+                    "allowed_mentions": {"parse": []},
                 },
                 timeout=10,
             )

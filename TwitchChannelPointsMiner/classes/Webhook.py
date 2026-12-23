@@ -1,8 +1,5 @@
-from textwrap import dedent
-
-import requests
-
 from TwitchChannelPointsMiner.classes.Settings import Events
+from TwitchChannelPointsMiner.utils import send_notification
 
 
 class Webhook(object):
@@ -14,13 +11,13 @@ class Webhook(object):
         self.events = [str(e) for e in events]
 
     def send(self, message: str, event: Events) -> None:
-        
         if str(event) in self.events:
-            url = self.endpoint + f"?event_name={str(event)}&message={message}" 
-            
-            if self.method.lower() == "get":
-                requests.get(url=url, timeout=60)
-            elif self.method.lower() == "post":
-                requests.post(url=url, timeout=60)
-            else:
+            method = self.method.lower()
+            if method not in ("get", "post"):
                 raise ValueError("Invalid method, use POST or GET")
+            # params= encodes chat text, so it cannot add parameters or be cut at "#"
+            send_notification(
+                method,
+                self.endpoint,
+                params={"event_name": str(event), "message": message},
+            )

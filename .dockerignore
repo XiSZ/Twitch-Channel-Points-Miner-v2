@@ -1,0 +1,12 @@
+# Keep secrets and local state out of the image. docker-compose mounts them at run time.
+**/.env
+**/.env.*
+cookies/
+logs/
+analytics/
+**/*.pkl
+.git/
+.venv/
+.claude/
+.verify-runs/
+**/__pycache__/

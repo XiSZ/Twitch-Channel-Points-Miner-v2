@@ -3,7 +3,7 @@ URL = "https://www.twitch.tv"               # Browser, Apps
 # URL = "https://m.twitch.tv"               # Mobile Browser
 # URL = "https://android.tv.twitch.tv"      # TV
 IRC = "irc.chat.twitch.tv"
-IRC_PORT = 6667
+IRC_PORT = 6697  # TLS: the first line sent holds the login token
 WEBSOCKET = "wss://pubsub-edge.twitch.tv/v1"
 CLIENT_ID = "ue6666qo983tsx6so1t0vnawi233wa"        # TV
 # CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko"      # Browser
@@ -31,6 +31,11 @@ USER_AGENTS = {
 }
 
 BRANCH = "master"
+# Dashboard files are rendered on your machine, so they come from one fixed commit
+ASSETS_url = (
+    "https://raw.githubusercontent.com/XiSZ/Twitch-Channel-Points-Miner-v2/"
+    "62d21d5ef6788669d13ef609199418bed1dd0b1e/"
+)
 GITHUB_url = (
     "https://raw.githubusercontent.com/rdavydov/Twitch-Channel-Points-Miner-v2/"
     + BRANCH

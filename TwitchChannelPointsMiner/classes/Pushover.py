@@ -1,8 +1,7 @@
 from textwrap import dedent
 
-import requests
-
 from TwitchChannelPointsMiner.classes.Settings import Events
+from TwitchChannelPointsMiner.utils import send_notification
 
 
 class Pushover(object):
@@ -17,8 +16,9 @@ class Pushover(object):
 
     def send(self, message: str, event: Events) -> None:
         if str(event) in self.events:
-            requests.post(
-                url="https://api.pushover.net/1/messages.json",
+            send_notification(
+                "post",
+                "https://api.pushover.net/1/messages.json",
                 data={
                     "user": self.userkey,
                     "token": self.token,
@@ -27,4 +27,4 @@ class Pushover(object):
                     "priority": self.priority,
                     "sound": self.sound,
                 },
-            timeout=60)
+            )

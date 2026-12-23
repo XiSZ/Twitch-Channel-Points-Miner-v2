@@ -5,19 +5,26 @@ on:
     - cron: "0 */24 * * *"
   workflow_dispatch:
 
+# commits the badge file back to the repository
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.SECRET_TOKEN }}
+      TRAFFIC_ID: ${{ secrets.TRAFFIC_ID }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       
       - name: gh login
-        run: echo "${{ secrets.SECRET_TOKEN }}" | gh auth login --with-token
+        run: echo "$TOKEN" | gh auth login --with-token
 
       - name: parse latest traffic count
         run: |
-          curl --user "${{ github.actor }}:${{ secrets.SECRET_TOKEN }}" \
+          curl --user "$GITHUB_ACTOR:$TOKEN" \
             -H "Accept: application/vnd.github.v3+json" \
             https://api.github.com/repos/${{ github.repository }}/traffic/views \
             > traffic.json
@@ -27,13 +34,13 @@ jobs:
           if gh secret list | grep -q "TRAFFIC_ID"
           then
               echo "TRAFFIC_ID found"
-              echo ::set-output name=GIST::${{ secrets.TRAFFIC_ID }}
-              curl https://gist.githubusercontent.com/${{ github.actor }}/${{ secrets.TRAFFIC_ID }}/raw/traffic.json > traffic_before.json
+              echo "GIST=$TRAFFIC_ID" >> "$GITHUB_OUTPUT"
+              curl https://gist.githubusercontent.com/${{ github.actor }}/$TRAFFIC_ID/raw/traffic.json > traffic_before.json
               if cat traffic_before.json | grep '404: Not Found'; then
                 echo "TRAFFIC_ID not valid anymore. Creating another gist..."
                 traffic_id=$(gh gist create traffic.json | awk -F / '{print $NF}')
                 echo $traffic_id | gh secret set TRAFFIC_ID
-                echo ::set-output name=GIST::$traffic_id
+                echo "GIST=$traffic_id" >> "$GITHUB_OUTPUT"
                 cp traffic.json traffic_before.json
                 git rm --ignore-unmatch TRAFFIC.md
               fi
@@ -41,19 +48,19 @@ jobs:
               echo "TRAFFIC_ID not found. Creating a gist..."
               traffic_id=$(gh gist create traffic.json | awk -F / '{print $NF}')
               echo $traffic_id | gh secret set TRAFFIC_ID
-              echo ::set-output name=GIST::$traffic_id
+              echo "GIST=$traffic_id" >> "$GITHUB_OUTPUT"
               cp traffic.json traffic_before.json
           fi
       - name: update traffic.json
         run: |
-          curl https://gist.githubusercontent.com/MShawon/d37c49ee4ce03f64b92ab58b0cec289f/raw/traffic.py > traffic.py
+          curl https://gist.githubusercontent.com/MShawon/d37c49ee4ce03f64b92ab58b0cec289f/raw/5f30c10beec515156b1439ab47f17ffafd7cddd2/traffic.py > traffic.py
           python3 traffic.py
       - name: Update gist with latest count
         run: |
           content=$(sed -e 's/\\/\\\\/g' -e 's/\t/\\t/g' -e 's/\"/\\"/g' -e 's/\r//g' "traffic.json" | sed -E ':a;N;$!ba;s/\r{0,1}\n/\\n/g')
           echo '{"description": "${{ github.repository }} traffic statistics", "files": {"traffic.json": {"content": "'"$content"'"}}}' > post_traffic.json
           curl -s -X PATCH \
-            --user "${{ github.actor }}:${{ secrets.SECRET_TOKEN }}" \
+            --user "$GITHUB_ACTOR:$TOKEN" \
             -H "Content-Type: application/json" \
             -d @post_traffic.json https://api.github.com/gists/${{ steps.set_id.outputs.GIST }} > /dev/null 2>&1
           if [ ! -f TRAFFIC.md ]; then
@@ -78,6 +85,4 @@ jobs:
             git commit -m "create traffic count badge"
           fi
       - name: Push
-        uses: ad-m/github-push-action@master
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+        run: git push

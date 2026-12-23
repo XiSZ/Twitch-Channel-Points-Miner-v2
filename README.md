@@ -760,42 +760,33 @@ pkg upgrade
 **2. Install packages to Termux**
 
 ```
-pkg install python git rust libjpeg-turbo libcrypt ndk-sysroot clang zlib binutils tur-repo python-cryptography
-LDFLAGS="-L${PREFIX}/lib/" CFLAGS="-I${PREFIX}/include/" pip install --upgrade wheel pillow
+pkg install python git rust libjpeg-turbo libcrypt ndk-sysroot clang zlib binutils
 ```
 
-Note: `pkg install tur-repo` will basically enable the [user repository](https://github.com/termux-user-repository/tur) _(Very similar to Arch AUR)_ and `python-pandas` pre-compiled package comes exactly from this repository.
-
-**3. Install pandas**
-
-```
-pkg install python-pandas
-```
-
-**4. Clone this repository**
+**3. Clone this repository**
 
 `git clone https://github.com/XiSZ/Twitch-Channel-Points-Miner-v2`
 
-**5. Go to the miner's directory**
+**4. Go to the miner's directory**
 
 `cd Twitch-Channel-Points-Miner-v2`
 
-**6. Configure your miner on your preferences by typing**
+**5. Configure your miner on your preferences by typing**
 
 `nano example.py`
 
-**7. Rename file name (optional)**
+**6. Rename file name (optional)**
 
 `mv example.py run.py`
 
-**8. Install packages**
+**7. Install packages**
 
 ```
 pip install -r requirements.txt
 pip install Twitch-Channel-Points-Miner-v2
 ```
 
-**9. Run the miner!**
+**8. Run the miner!**
 
 `python run.py`
 
@@ -807,7 +798,7 @@ If you can't install `cryptography`, please try:
 
 `export RUSTFLAGS=" -C lto=no" && export CARGO_BUILD_TARGET="$(rustc -vV | sed -n 's|host: ||p')" && pip install cryptography`
 
-⚠️ Installation of `pandas`, `maturin` and `cryptography` takes a long time.
+⚠️ Installation of `maturin` and `cryptography` takes a long time.
 
 ## Disclaimer
 
